@@ -27,3 +27,11 @@ RTL-SDR v3 ──> dump1090 (Port 30005 Beast TCP)
                  │ (aircraft.json)
                  ▼
       adsb_flightboard (FastAPI + SQLite) ──> Web UI (Port 8085)
+```
+## Quick Start
+- Once cloned and your SDR is setup, download dump1090 zip from `https://github.com/MalcolmRobb/dump1090`
+- Unzip file to a directory and cd into that directory
+- `.\dump1090.exe --interactive --net --net-bo-port 30005 --gain 40`
+- Change HOME_LAT and HOME_LON in a new .env file (Currently set to Aurora Reservior)
+
+
