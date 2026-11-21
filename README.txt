@@ -33,5 +33,8 @@ RTL-SDR v3 ──> dump1090 (Port 30005 Beast TCP)
 - Unzip file to a directory and cd into that directory
 - `.\dump1090.exe --interactive --net --net-bo-port 30005 --gain 40`
 - Change HOME_LAT and HOME_LON in a new .env file (Currently set to Aurora Reservior)
-
+- docker compose up -d --build
+- Open the dashboards:
+  - Overhead Board & 48H Replay: http://localhost:8085
+  - Raw tar1090 Map: http://localhost:8080
 
