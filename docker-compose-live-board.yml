@@ -1,0 +1,31 @@
+services:
+  ultrafeeder:
+    image: ghcr.io/sdr-enthusiasts/docker-adsb-ultrafeeder:latest
+    container_name: adsb_ultrafeeder
+    hostname: ultrafeeder
+    environment:
+      - LOGLEVEL=error
+      - TZ=America/Denver
+      - READSB_NET_ONLY=true
+      # Pull raw TCP stream from Windows host:
+      #- ULTRAFEEDER_CONFIG=connect,host.docker.internal,1234,raw_in
+      - READSB_NET_CONNECTOR=host.docker.internal,30005,beast_in
+      - TAR1090_DEFAULTMAPTYPE=esri_satellite
+      - READSB_LAT=39.58367124428923       # Replace with your Lat
+      - READSB_LON=-104.68893359234701     # Replace with your Lon
+    ports:
+      - "8080:80"                 # Map UI on http://localhost:8080
+      - "30003:30003"             # SBS text format feed
+      - "30005:30005"             # Beast binary output feed
+    restart: unless-stopped
+  flightboard:
+    image: nginx:alpine
+    container_name: adsb_flightboard
+    ports:
+      - "8085:80"
+    volumes:
+      - ./dashboard/index.html:/usr/share/nginx/html/index.html:ro
+      - ./dashboard/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - ultrafeeder
+    restart: unless-stopped

@@ -1,0 +1,39 @@
+services:
+  ultrafeeder:
+    image: ghcr.io/sdr-enthusiasts/docker-adsb-ultrafeeder:latest
+    container_name: adsb_ultrafeeder
+    hostname: ultrafeeder
+    environment:
+      - LOGLEVEL=error
+      - TZ=America/Denver
+      - READSB_NET_ONLY=true
+      - READSB_NET_CONNECTOR=host.docker.internal,30005,beast_in
+      - TAR1090_DEFAULTMAPTYPE=esri_satellite
+      - READSB_LAT=39.58367124428923
+      - READSB_LON=-104.68893359234701
+    ports:
+      - "8080:80"
+      - "30003:30003"
+      - "30005:30005"
+    restart: unless-stopped
+
+  flightboard:
+    build: ./flightboard
+    container_name: adsb_flightboard
+    ports:
+      - "8085:8000"
+    environment:
+      - TZ=America/Denver
+      - HOME_LAT=39.58367124428923
+      - HOME_LON=-104.68893359234701
+      - MAX_RADIUS_MILES=6
+      - RETENTION_HOURS=48
+    volumes:
+      - flight_data:/data
+      - ./flightboard/static:/app/static:ro
+    depends_on:
+      - ultrafeeder
+    restart: unless-stopped
+
+volumes:
+  flight_data:

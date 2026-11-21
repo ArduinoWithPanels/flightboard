@@ -1,0 +1,17 @@
+# SQLite database & WAL/SHM journal files
+*.db
+*.db-wal
+*.db-shm
+data/
+flight_data/
+
+# Python cache & virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local environment secrets & OS artifacts
+.env
+.DS_Store
+Thumbs.db

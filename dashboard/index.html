@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Overhead Flight Board</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --panel: #151a24;
+      --panel-alt: #1a202c;
+      --border: #262f40;
+      --amber: #ffb000;
+      --cyan: #38bdf8;
+      --green: #4ade80;
+      --red: #ef4444;
+      --mil: #a3e635;
+      --mil-bg: rgba(163, 230, 53, 0.16);
+      --muted: #64748b;
+      --text: #f1f5f9;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      padding: 24px;
+      transition: filter 0.8s ease, opacity 0.8s ease;
+    }
+    body.night-dim {
+      filter: brightness(0.55) contrast(1.08);
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      border-bottom: 2px solid var(--border);
+      padding-bottom: 16px;
+      margin-bottom: 20px;
+    }
+    h1 {
+      font-size: 1.75rem;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--amber);
+    }
+    .meta {
+      font-family: 'Consolas', 'Courier New', monospace;
+      font-size: 0.95rem;
+      color: var(--muted);
+      text-align: right;
+      line-height: 1.5;
+    }
+    .meta span { color: var(--text); font-weight: bold; }
+    .night-btn {
+      background: #1e2533;
+      color: var(--cyan);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 2px 8px;
+      font-family: 'Consolas', monospace;
+      font-size: 0.8rem;
+      cursor: pointer;
+      margin-left: 8px;
+    }
+    .night-btn:hover { border-color: var(--cyan); }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--panel);
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+    }
+    th {
+      background: #1e2533;
+      color: var(--muted);
+      font-size: 0.78rem;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      text-align: left;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    td {
+      padding: 15px 16px;
+      font-family: 'Consolas', 'Courier New', monospace;
+      font-size: 1.15rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    tr:last-child td { border-bottom: none; }
+
+    /* Split-flap flip animation on data change */
+    @keyframes split-flap {
+      0% { transform: perspective(400px) rotateX(-75deg); opacity: 0.4; }
+      60% { transform: perspective(400px) rotateX(12deg); opacity: 1; }
+      100% { transform: perspective(400px) rotateX(0deg); opacity: 1; }
+    }
+    .flap-update {
+      display: inline-block;
+      transform-origin: center top;
+      animation: split-flap 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* 30-second new arrival highlight */
+    @keyframes new-arrival-pulse {
+      0%, 100% { background-color: rgba(56, 189, 248, 0.14); }
+      50% { background-color: rgba(56, 189, 248, 0.26); }
+    }
+    tr.new-arrival {
+      animation: new-arrival-pulse 2s infinite ease-in-out;
+    }
+    tr.new-arrival td:first-child {
+      box-shadow: inset 4px 0 0 var(--cyan);
+    }
+
+    /* Military row accent */
+    tr.military-row {
+      background-color: rgba(163, 230, 53, 0.06);
+    }
+    tr.military-row td:first-child {
+      box-shadow: inset 4px 0 0 var(--mil);
+    }
+
+    /* Emergency Squawk alert */
+    @keyframes emergency-flash {
+      0%, 100% { background-color: rgba(239, 68, 68, 0.22); }
+      50% { background-color: rgba(239, 68, 68, 0.42); }
+    }
+    tr.emergency-row {
+      animation: emergency-flash 1s infinite ease-in-out;
+    }
+    tr.emergency-row td:first-child {
+      box-shadow: inset 5px 0 0 var(--red);
+    }
+
+    .callsign { color: var(--amber); font-weight: bold; font-size: 1.35rem; }
+    .airline { font-family: 'Segoe UI', sans-serif; font-size: 0.98rem; color: var(--text); }
+
+    .badge {
+      display: inline-block;
+      font-family: 'Segoe UI', sans-serif;
+      font-size: 0.65rem;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 3px;
+      margin-left: 6px;
+      vertical-align: middle;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+    }
+    .badge-new { background: var(--cyan); color: #0b0e14; }
+    .badge-mil { background: var(--mil); color: #0b0e14; }
+    .badge-emerg { background: var(--red); color: #ffffff; }
+    .badge-low {
+      background: rgba(255, 176, 0, 0.18);
+      color: var(--amber);
+      border: 1px solid rgba(255, 176, 0, 0.45);
+    }
+
+    .airport-code { color: var(--text); font-weight: bold; font-size: 1.2rem; }
+    .airport-city {
+      display: block;
+      font-family: 'Segoe UI', sans-serif;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .type-badge {
+      background: #232c3d;
+      color: var(--cyan);
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 0.92rem;
+    }
+    .alt-low { color: var(--amber); font-weight: bold; }
+    .look-dir {
+      color: var(--green);
+      font-weight: bold;
+    }
+    .look-sub {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .empty-state {
+      text-align: center;
+      padding: 48px;
+      color: var(--muted);
+      font-size: 1.1rem;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div>
+      <h1>Overhead Traffic Board</h1>
+      <div class="meta" style="text-align:left; margin-top:4px;">
+        RADIUS: <span id="radius-label">6 MI</span> &bull; DENVER METRO AIRSPACE
+        <button id="night-toggle" class="night-btn" title="Toggle Night Dimming">NIGHT: AUTO</button>
+      </div>
+    </div>
+    <div class="meta">
+      TRACKING: <span id="plane-count">0</span> OVERHEAD (<span id="total-count">0</span> TOTAL)<br>
+      LAST UPDATE: <span id="clock">--:--:--</span>
+    </div>
+  </header>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Flight</th>
+        <th>Airline / Operator</th>
+        <th>Departure</th>
+        <th>Destination</th>
+        <th>Aircraft</th>
+        <th>Altitude</th>
+        <th>Speed / Hdg</th>
+        <th>Where to Look</th>
+      </tr>
+    </thead>
+    <tbody id="board-body">
+      <tr><td colspan="8" class="empty-state">Scanning 1090 MHz airspace...</td></tr>
+    </tbody>
+  </table>
+
+  <script>
+    const HOME_LAT = 39.58367124428923;
+    const HOME_LON = -104.68893359234701;
+    const MAX_RADIUS_MILES = 6;
+    const HIGHLIGHT_MS = 30000;        // 30-second new arrival pulse
+    const LOW_ALT_THRESHOLD_FT = 10000; // ~4,500 ft AGL around Denver/Aurora
+
+    document.getElementById('radius-label').textContent = `${MAX_RADIUS_MILES} MI`;
+
+    const AIRLINES = {
+      'UAL': 'United Airlines',
+      'SWA': 'Southwest Airlines',
+      'FFT': 'Frontier Airlines',
+      'SKW': 'SkyWest Airlines',
+      'AAL': 'American Airlines',
+      'DAL': 'Delta Air Lines',
+      'ASA': 'Alaska Airlines',
+      'JBU': 'JetBlue Airways',
+      'NKS': 'Spirit Airlines',
+      'FDX': 'FedEx Express',
+      'UPS': 'UPS Airlines',
+      'RPA': 'Republic Airways',
+      'ENY': 'Envoy Air',
+      'EDV': 'Endeavor Air',
+      'QXE': 'Horizon Air',
+      'BAW': 'British Airways',
+      'DLH': 'Lufthansa',
+      'ACA': 'Air Canada',
+      'EJA': 'NetJets'
+    };
+
+    const MILITARY_PREFIXES = ['RCH', 'REACH', 'SPAR', 'PAT', 'CNV', 'NAVY', 'AF1', 'AF2', 'SAM', 'EXEC', 'BOXER', 'KING', 'JOLLY', 'PEDRO', 'EVAC'];
+    const EMERGENCY_SQUAWKS = {
+      '7700': 'EMERG 7700',
+      '7600': 'NORDO 7600',
+      '7500': 'HIJACK 7500'
+    };
+
+    const routeCache = {};
+    const seenTimestamps = {};
+    const prevRowSignatures = {};
+
+    // Night mode state: 'auto' | 'on' | 'off'
+    let nightMode = 'auto';
+    const nightBtn = document.getElementById('night-toggle');
+
+    function applyNightMode() {
+      const hour = new Date().getHours();
+      const isNightHours = (hour >= 21 || hour < 6); // 9:00 PM to 6:00 AM
+      const shouldDim = nightMode === 'on' || (nightMode === 'auto' && isNightHours);
+      document.body.classList.toggle('night-dim', shouldDim);
+      nightBtn.textContent = `NIGHT: ${nightMode.toUpperCase()}`;
+    }
+
+    nightBtn.addEventListener('click', () => {
+      nightMode = nightMode === 'auto' ? 'on' : (nightMode === 'on' ? 'off' : 'auto');
+      applyNightMode();
+    });
+    applyNightMode();
+
+    async function fetchFlightRoute(callsign) {
+      if (!callsign || callsign.length < 4) return;
+      if (routeCache[callsign]) return;
+
+      routeCache[callsign] = { status: 'loading' };
+
+      try {
+        const res = await fetch(`https://api.adsbdb.com/v0/callsign/${encodeURIComponent(callsign)}`);
+        if (!res.ok) {
+          routeCache[callsign] = { status: 'not_found' };
+          return;
+        }
+        const json = await res.json();
+        const route = json?.response?.flightroute;
+
+        if (route && route.origin && route.destination) {
+          routeCache[callsign] = {
+            status: 'found',
+            airline: route.airline?.name || null,
+            originCode: route.origin.iata_code || route.origin.icao_code || '--',
+            originCity: route.origin.municipality || route.origin.name || '',
+            destCode: route.destination.iata_code || route.destination.icao_code || '--',
+            destCity: route.destination.municipality || route.destination.name || ''
+          };
+        } else {
+          routeCache[callsign] = { status: 'not_found' };
+        }
+      } catch (e) {
+        routeCache[callsign] = { status: 'error' };
+      }
+    }
+
+    function getDistanceMiles(lat1, lon1, lat2, lon2) {
+      const R = 3958.8;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    // Compass bearing from your house TO the aircraft ("Where to Look")
+    function getBearingFromHome(lat1, lon1, lat2, lon2) {
+      const toRad = d => d * Math.PI / 180;
+      const toDeg = r => r * 180 / Math.PI;
+      const dLon = toRad(lon2 - lon1);
+      const y = Math.sin(dLon) * Math.cos(toRad(lat2));
+      const x = Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) -
+                Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(dLon);
+      const brng = (toDeg(Math.atan2(y, x)) + 360) % 360;
+
+      const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+      const arrows = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
+      const idx = Math.round(brng / 45) % 8;
+      return { deg: Math.round(brng), cardinal: dirs[idx], arrow: arrows[idx] };
+    }
+
+    function getCardinal(deg) {
+      if (deg === undefined || deg === null) return '--';
+      const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+      return `${Math.round(deg)}° ${dirs[Math.round(deg / 45) % 8]}`;
+    }
+
+    function isMilitaryAircraft(plane, callsign) {
+      // ultrafeeder dbFlags bit 1 (value 1) denotes military airframes
+      if (plane.dbFlags && (plane.dbFlags & 1)) return true;
+      if (!callsign) return false;
+      const upper = callsign.toUpperCase();
+      return MILITARY_PREFIXES.some(prefix => upper.startsWith(prefix));
+    }
+
+    function resolveAirline(callsign, cached, isMil) {
+      if (cached?.airline) return cached.airline;
+      if (isMil) return 'Military / Government';
+      if (!callsign) return 'Private / Unlisted';
+      const prefix = callsign.substring(0, 3).toUpperCase();
+      if (AIRLINES[prefix]) return AIRLINES[prefix];
+      if (callsign.startsWith('N')) return 'Private (US Reg)';
+      return 'Commercial / Charter';
+    }
+
+    function formatAirport(code, city, status) {
+      if (status === 'loading') return `<span style="color:var(--muted)">...</span>`;
+      if (!code || code === '--') return `<span style="color:var(--muted)">--</span>`;
+      return `
+        <span class="airport-code">${code}</span>
+        <span class="airport-city">${city}</span>
+      `;
+    }
+
+    async function updateBoard() {
+      applyNightMode();
+
+      try {
+        const res = await fetch('/data/aircraft.json');
+        const data = await res.json();
+        const allAircraft = data.aircraft || [];
+        const now = Date.now();
+
+        document.getElementById('total-count').textContent = allAircraft.length;
+        document.getElementById('clock').textContent = new Date().toLocaleTimeString();
+
+        const overhead = allAircraft
+          .filter(p => p.lat !== undefined && p.lon !== undefined)
+          .map(p => ({
+            ...p,
+            dist: getDistanceMiles(HOME_LAT, HOME_LON, p.lat, p.lon),
+            bearing: getBearingFromHome(HOME_LAT, HOME_LON, p.lat, p.lon),
+            cleanFlight: (p.flight || '').trim(),
+            displayId: (p.flight || p.hex || '').trim()
+          }))
+          .filter(p => p.dist <= MAX_RADIUS_MILES)
+          .sort((a, b) => a.dist - b.dist);
+
+        // Manage 30-second arrival tracking & prune departed hexes
+        const activeHexes = new Set();
+        overhead.forEach(p => {
+          activeHexes.add(p.hex);
+          if (!seenTimestamps[p.hex]) {
+            seenTimestamps[p.hex] = now;
+          }
+        });
+        Object.keys(seenTimestamps).forEach(hex => {
+          if (!activeHexes.has(hex)) {
+            delete seenTimestamps[hex];
+            delete prevRowSignatures[hex];
+          }
+        });
+
+        document.getElementById('plane-count').textContent = overhead.length;
+        const tbody = document.getElementById('board-body');
+
+        if (overhead.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="8" class="empty-state">No aircraft currently within ${MAX_RADIUS_MILES} miles.</td></tr>`;
+          return;
+        }
+
+        overhead.forEach(p => {
+          if (p.cleanFlight) fetchFlightRoute(p.cleanFlight);
+        });
+
+        tbody.innerHTML = overhead.map(p => {
+          const isNew = (now - seenTimestamps[p.hex]) < HIGHLIGHT_MS;
+          const isMil = isMilitaryAircraft(p, p.cleanFlight);
+          const emergLabel = EMERGENCY_SQUAWKS[String(p.squawk)] || null;
+          const cached = routeCache[p.cleanFlight];
+
+          // Altitude & low-pass check
+          const isNumAlt = typeof p.alt_baro === 'number';
+          const isLowAlt = isNumAlt && p.alt_baro <= LOW_ALT_THRESHOLD_FT;
+          let altText = '--';
+          if (p.alt_baro === 'ground') {
+            altText = 'GND';
+          } else if (isNumAlt) {
+            const arrow = p.baro_rate > 250 ? ' ▲' : (p.baro_rate < -250 ? ' ▼' : '');
+            altText = `${p.alt_baro.toLocaleString()} ft${arrow}`;
+          }
+
+          // Split-flap signature check so flip animation triggers when key values change
+          const sig = `${p.displayId}|${cached?.originCode}|${cached?.destCode}|${altText}`;
+          const didChange = prevRowSignatures[p.hex] && prevRowSignatures[p.hex] !== sig;
+          prevRowSignatures[p.hex] = sig;
+          const flapClass = didChange ? 'flap-update' : '';
+
+          // Row priority styling: Emergency > Military > New Arrival
+          let rowClass = '';
+          if (emergLabel) rowClass = 'emergency-row';
+          else if (isMil) rowClass = 'military-row';
+          else if (isNew) rowClass = 'new-arrival';
+
+          // Badges
+          const badges = [
+            emergLabel ? `<span class="badge badge-emerg">${emergLabel}</span>` : '',
+            isMil ? `<span class="badge badge-mil">MIL</span>` : '',
+            isNew ? `<span class="badge badge-new">NEW</span>` : ''
+          ].join('');
+
+          const lowBadge = isLowAlt ? `<span class="badge badge-low">LOW</span>` : '';
+
+          return `
+            <tr class="${rowClass}">
+              <td class="callsign"><span class="${flapClass}">${p.displayId || 'UNKNOWN'}</span>${badges}</td>
+              <td class="airline">${resolveAirline(p.cleanFlight, cached, isMil)}</td>
+              <td><span class="${flapClass}">${formatAirport(cached?.originCode, cached?.originCity, cached?.status)}</span></td>
+              <td><span class="${flapClass}">${formatAirport(cached?.destCode, cached?.destCity, cached?.status)}</span></td>
+              <td><span class="type-badge">${p.t || '----'}</span></td>
+              <td class="${isLowAlt ? 'alt-low' : ''}"><span class="${flapClass}">${altText}</span>${lowBadge}</td>
+              <td>
+                ${p.gs ? Math.round(p.gs) + ' kt' : '--'}
+                <span class="look-sub">Hdg ${getCardinal(p.track)}</span>
+              </td>
+              <td>
+                <span class="look-dir">${p.dist.toFixed(1)} mi ${p.bearing.cardinal} ${p.bearing.arrow}</span>
+                <span class="look-sub">Bearing ${p.bearing.deg}°</span>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      } catch (err) {
+        console.error('Feed error:', err);
+      }
+    }
+
+    updateBoard();
+    setInterval(updateBoard, 2000);
+  </script>
+</body>
+</html>
